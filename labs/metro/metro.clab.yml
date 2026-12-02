@@ -1,5 +1,12 @@
 name: metro
 
+# containerlab's default management subnet (172.20.20.0/24) collides with any Docker network
+# that holds 172.20.0.0/16, so the lab brings its own.
+mgmt:
+  network: babble-metro-mgmt
+  ipv4-subnet: 172.30.30.0/24
+  ipv6-subnet: 3fff:172:30:30::/64
+
 topology:
   defaults:
     kind: frr

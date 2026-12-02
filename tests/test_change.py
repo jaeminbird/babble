@@ -462,3 +462,55 @@ def test_a_failed_automatic_rollback_can_be_retried_with_rollback():
     assert lab.applied_lines("r3") == []
     assert manager.change_records[0]["rolled_back"] is True
     assert manager.rollback("r3").is_error  # nothing left to undo
+
+
+# ------------------------------------------------------------ change history
+
+
+def test_change_history_is_none_before_any_change():
+    manager, _, _ = make_manager_with_lab([PING_DC])
+    assert manager.render_change_history() == "none"
+
+
+def test_change_history_lists_kept_and_rolled_back_changes_exactly():
+    manager, _, _ = make_manager_with_lab([PING_DC, PING_B], lab_overrides={"fix": {"r3": FIX}})
+    manager.change_records.append(
+        {
+            "device": "r2",
+            "lines": ["no ip prefix-list SITES seq 5"],
+            "rationale": "the prefix-list drops the DC route",
+            "rolled_back": True,
+            "rollback_failed": False,
+            "regressions": ["ping hb -> 192.168.2.10"],
+        }
+    )
+    manager.apply("r3", FIX, RATIONALE)
+    manager.rollback("r3")
+
+    assert manager.render_change_history() == (
+        '1. r2: ["no ip prefix-list SITES seq 5"] (the prefix-list drops the DC route). '
+        "Rolled back automatically because it broke: ping hb -> 192.168.2.10.\n"
+        '2. r3: ["interface eth3", "no shutdown"] (eth3 is administratively down). '
+        "Rolled back on request."
+    )
+
+
+def test_change_history_marks_kept_and_failed_rollback_changes_as_on_the_device():
+    manager, _, _ = make_manager_with_lab([PING_DC])
+    manager.apply("r3", FIX, RATIONALE)
+    manager.change_records.append(
+        {
+            "device": "r1",
+            "lines": ["router bgp 65000"],
+            "rationale": "x",
+            "rolled_back": False,
+            "rollback_failed": True,
+            "regressions": ["ping ha -> 172.16.0.10"],
+        }
+    )
+
+    history_lines = manager.render_change_history().splitlines()
+    assert history_lines[0].endswith("Kept: still on the device.")
+    assert history_lines[1].endswith(
+        "Broke: ping ha -> 172.16.0.10, and the automatic rollback failed: still on the device."
+    )

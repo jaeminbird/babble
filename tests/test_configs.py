@@ -1,6 +1,6 @@
 import pytest
 
-from babble.bench.configs import PRESETS, harness_config_for_preset
+from babble.bench.configs import COMPACT_EARLY_THRESHOLD, PRESETS, harness_config_for_preset
 from babble.types import HarnessConfig
 
 
@@ -12,6 +12,8 @@ def test_every_preset_is_named_after_the_one_feature_it_turns_off():
         "no_caching",
         "no_memory",
         "no_compaction",
+        "compact_early",
+        "compact_early_no_change_history",
         "server_compaction",
         "server_clear_tool_uses",
         "no_safety",
@@ -30,6 +32,14 @@ def test_full_is_the_default_harness_config():
         ("no_caching", {"prompt_caching": False}),
         ("no_memory", {"memory_notes": False}),
         ("no_compaction", {"compaction_threshold": None}),
+        ("compact_early", {"compaction_threshold": COMPACT_EARLY_THRESHOLD}),
+        (
+            "compact_early_no_change_history",
+            {
+                "compaction_threshold": COMPACT_EARLY_THRESHOLD,
+                "change_history_across_compaction": False,
+            },
+        ),
         (
             "server_compaction",
             {"server_context_management": "compaction", "compaction_threshold": None},

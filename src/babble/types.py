@@ -311,6 +311,9 @@ class HarnessConfig:
     server_context_management: Literal["compaction", "clear_tool_uses"] | None = None
     # Give the agent a notes tool whose contents survive compaction.
     memory_notes: bool = True
+    # Carry the change manager's exact record of every change, including rolled-back ones the
+    # devices no longer show, into the conversation that compaction starts.
+    change_history_across_compaction: bool = True
 
     # Safety layer. With safety off, mutating tools run without approval (the unsafe baseline).
     safety: bool = True

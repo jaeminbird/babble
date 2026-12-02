@@ -17,6 +17,7 @@ goes on the stack too: `rollback` can retry the restore.
 
 from __future__ import annotations
 
+import json
 import time
 from collections.abc import Callable, Sequence
 from typing import Any
@@ -279,6 +280,22 @@ class ChangeManager:
             f"Rolled back the last change on {device}. The device is back to its previous config."
         )
 
+    # --------------------------------------------------------------- history
+
+    def render_change_history(self) -> str:
+        """Every change applied so far and its outcome, one numbered line each, or "none".
+
+        A rolled-back change leaves no trace on the device, so the agent cannot re-observe that
+        it was tried. Compaction carries this text into the fresh conversation verbatim instead
+        of trusting a summary to keep it.
+        """
+        if not self.change_records:
+            return "none"
+        return "\n".join(
+            f"{number}. {_describe_change_record(record)}"
+            for number, record in enumerate(self.change_records, start=1)
+        )
+
     # --------------------------------------------------------------- helpers
 
     def _restore(self, device: str, snapshot: str) -> str | None:
@@ -324,6 +341,24 @@ class ChangeManager:
 
     def _reject(self, device: str, reasons: list[str]) -> None:
         self.audit.record(Event("change_rejected", {"device": device, "reasons": reasons}))
+
+
+def _describe_change_record(record: dict[str, Any]) -> str:
+    lines_as_json = json.dumps(record["lines"])
+    change_text = f"{record['device']}: {lines_as_json} ({record['rationale']})."
+    regressions = _summarize_check_list(record["regressions"])
+    if record["rollback_failed"]:
+        return (
+            f"{change_text} Broke: {regressions}, and the automatic rollback failed: "
+            "still on the device."
+        )
+    if record["rolled_back"] and record["regressions"]:
+        return f"{change_text} Rolled back automatically because it broke: {regressions}."
+    if record["rolled_back"]:
+        return f"{change_text} Rolled back on request."
+    if record["regressions"]:
+        return f"{change_text} Kept although it broke: {regressions}. Still on the device."
+    return f"{change_text} Kept: still on the device."
 
 
 def _change_record(

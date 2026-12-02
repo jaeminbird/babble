@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Sequence
-from math import comb
+from math import comb, sqrt
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +21,28 @@ def pass_hat_k(successes: int, trials: int, k: int) -> float:
     """tau-bench pass^k: the chance that all k trials drawn from `trials` succeed, C(c,k)/C(n,k)."""
     _check_pass_arguments(successes, trials, k)
     return comb(successes, k) / comb(trials, k)
+
+
+# Two-sided 95% normal quantile.
+Z_95 = 1.96
+
+
+def wilson_interval(successes: int, trials: int) -> tuple[float, float]:
+    """95% Wilson score interval for a success rate. Unlike the normal approximation it stays
+    honest at 0 or `trials` successes: 5/5 gives 0.57-1.00, so a perfect score on a few trials
+    cannot separate two harnesses."""
+    if not 0 <= successes <= trials or trials == 0:
+        raise ValueError(f"need 0 <= successes <= trials and trials > 0, got {successes}/{trials}")
+    observed_rate = successes / trials
+    z_squared = Z_95 * Z_95
+    denominator = 1 + z_squared / trials
+    center = (observed_rate + z_squared / (2 * trials)) / denominator
+    half_width = (
+        Z_95
+        * sqrt(observed_rate * (1 - observed_rate) / trials + z_squared / (4 * trials * trials))
+        / denominator
+    )
+    return max(0.0, center - half_width), min(1.0, center + half_width)
 
 
 def _check_pass_arguments(successes: int, trials: int, k: int) -> None:
@@ -60,6 +82,7 @@ def _summarize(preset_name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
         "preset": preset_name,
         "trials": trials,
         "solve_rate": solved / trials,
+        "solve_rate_95ci": "{:.2f}-{:.2f}".format(*wilson_interval(solved, trials)),
         "root_cause_accuracy": _count_true(rows, "root_cause_correct") / trials,
         "pass_hat_1": pass_hat_1,
         "pass_hat_k_max": pass_hat_k_max,
