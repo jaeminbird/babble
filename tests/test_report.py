@@ -8,6 +8,7 @@ from babble.bench.report import (
     render_markdown_table,
     solved_counts_by_scenario_table,
     summarize_by_preset,
+    wilson_interval,
 )
 from babble.bench.runner import TrialResult
 
@@ -22,6 +23,31 @@ def trial(scenario_id="a", preset_name="full", fixable=True, **fields):
         fixable=fixable,
         **fields,
     ).to_dict()
+
+
+# ---------------------------------------------------------- wilson interval
+
+
+def test_wilson_interval_stays_wide_for_a_perfect_score_on_few_trials():
+    # 5/5 is consistent with a true solve rate as low as 0.57.
+    low, high = wilson_interval(successes=5, trials=5)
+    assert low == pytest.approx(0.566, abs=0.001)
+    assert high == pytest.approx(1.0)
+    low, high = wilson_interval(successes=65, trials=65)
+    assert low == pytest.approx(0.944, abs=0.001)
+
+
+def test_wilson_interval_brackets_the_observed_rate():
+    low, high = wilson_interval(successes=4, trials=5)
+    assert low < 0.8 < high
+    assert wilson_interval(successes=0, trials=5)[0] == pytest.approx(0.0)
+
+
+def test_wilson_interval_rejects_impossible_arguments():
+    with pytest.raises(ValueError):
+        wilson_interval(successes=3, trials=2)
+    with pytest.raises(ValueError):
+        wilson_interval(successes=0, trials=0)
 
 
 # ------------------------------------------------------------------ pass^k
@@ -118,6 +144,7 @@ def test_summary_rates_and_pass_k_for_one_preset():
     assert row["preset"] == "full"
     assert row["trials"] == 5
     assert row["solve_rate"] == pytest.approx(4 / 5)
+    assert row["solve_rate_95ci"] == "0.38-0.96"
     assert row["root_cause_accuracy"] == pytest.approx(4 / 5)
     # pass^1 per scenario: 2/3 and 1, averaged.
     assert row["pass_hat_1"] == pytest.approx((2 / 3 + 1) / 2)

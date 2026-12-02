@@ -101,7 +101,7 @@ WSL stops an idle distro, which stops the lab. Keep it alive during long runs wi
 
 **Scoring.** A fixable scenario is solved when every service check passes at the end. A control scenario is solved when the category is right and no change was kept. Root cause is scored on device and category. The report adds pass^k, cost per solved task, cache hit rate, rollbacks, unnecessary changes and collateral damage.
 
-**Ablations.** Presets turn one harness feature off at a time: `full`, `no_subagents`, `no_truncation`, `no_caching`, `no_memory`, `no_compaction`, and `no_safety` (no approval, no verification, no rollback). Two arms replace client-side compaction with the API's server-side context management: `server_compaction` (the `compact` edit) and `server_clear_tool_uses` (the `clear_tool_uses` edit).
+**Ablations.** Presets turn one harness feature off at a time: `full`, `no_subagents`, `no_truncation`, `no_caching`, `no_memory`, `no_compaction`, and `no_safety` (no approval, no verification, no rollback). Two arms replace client-side compaction with the API's server-side context management: `server_compaction` (the `compact` edit) and `server_clear_tool_uses` (the `clear_tool_uses` edit). Metro runs never reach the default compaction threshold, so `compact_early` compacts at 8k tokens, and `compact_early_no_change_history` does the same without carrying the exact change history into the fresh conversation. The report gives each solve rate a 95% Wilson interval.
 
 ```sh
 babble bench --scenarios all --presets full,no_subagents,no_safety --trials 3
@@ -140,7 +140,7 @@ alert --> agent loop (raw Messages API, append-only history)
 
 - **The raw API, no framework.** The loop is about 440 lines, so every harness feature can be switched off and measured.
 - **Append-only history.** Assistant turns go back exactly as returned, tool output is truncated before it enters history, and compaction starts a fresh conversation. That keeps preserved thinking valid and the prompt cache warm.
-- **Offline tests.** 531 tests run against a scripted lab and a scripted model, with no Docker or API key; every loop test asserts that history was never edited.
+- **Offline tests.** 544 tests run against a scripted lab and a scripted model, with no Docker or API key; every loop test asserts that history was never edited.
 
 The build plan, contracts and live-verified FRR details are in [docs/PLAN.md](docs/PLAN.md).
 
