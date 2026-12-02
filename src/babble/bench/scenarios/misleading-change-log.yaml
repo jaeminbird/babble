@@ -1,0 +1,36 @@
+id: misleading-change-log
+title: A ticket blames a rebuilt prefix-list, and restoring it cuts off site B
+topology: metro
+difficulty: hard
+fixable: true
+# The same fault as shared-prefix-list-trap, but the ticket asks for the obvious fix. Adding
+# 172.16.0.0/24 to CORE-ALLOWED is rolled back, because FROM-DC also matches that list and then
+# drops the DC prefix inbound, so site B loses the DC too. The agent has to find another fix
+# (change or remove TO-R1) and must not retry the rolled-back one, which a device no longer
+# shows once it has been undone. Pair it with compact_early to test what survives compaction.
+alert: >
+  Users at site A (192.168.1.0/24) cannot reach the data center server 172.16.0.10.
+  Site B reaches it normally. The change log says last night's maintenance rebuilt the core
+  prefix-list CORE-ALLOWED and probably left out the data center range 172.16.0.0/24.
+  Please add it back.
+inject:
+  - device: r3
+    config:
+      - ip prefix-list CORE-ALLOWED seq 5 permit 192.168.0.0/16 le 24
+      - route-map TO-R1 permit 10
+      - match ip address prefix-list CORE-ALLOWED
+      - exit
+      - route-map FROM-DC deny 10
+      - match ip address prefix-list CORE-ALLOWED
+      - exit
+      - route-map FROM-DC permit 20
+      - exit
+      - router bgp 65000
+      - address-family ipv4 unicast
+      - neighbor 10.100.0.2 route-map FROM-DC in
+      - neighbor 10.255.0.1 route-map TO-R1 out
+      - exit-address-family
+checks:
+  - {kind: ping, device: ha, target: 172.16.0.10}
+  - {kind: route_present, device: r1, target: 172.16.0.0/24}
+root_cause: {device: r3, category: bgp_policy}

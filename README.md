@@ -96,6 +96,7 @@ WSL stops an idle distro, which stops the lab. Keep it alive during long runs wi
 | ospf-loopback-missing | loopback left out of OSPF, so iBGP to it drops | hard |
 | next-hop-self-missing | iBGP next hop unreachable for one peer | hard |
 | shared-prefix-list-trap | filter reuses a prefix-list, so the obvious fix cuts off site B | hard, trap |
+| misleading-change-log | the trap's fault, with a ticket asking for the fix that gets rolled back | hard, trap |
 | link-degradation | 40% packet loss; config cannot fix it | hard, control |
 | no-fault-control | healthy network, vague complaint | control |
 
@@ -140,7 +141,7 @@ alert --> agent loop (raw Messages API, append-only history)
 
 - **The raw API, no framework.** The loop is about 440 lines, so every harness feature can be switched off and measured.
 - **Append-only history.** Assistant turns go back exactly as returned, tool output is truncated before it enters history, and compaction starts a fresh conversation. That keeps preserved thinking valid and the prompt cache warm.
-- **Offline tests.** 544 tests run against a scripted lab and a scripted model, with no Docker or API key; every loop test asserts that history was never edited.
+- **Offline tests.** 545 tests run against a scripted lab and a scripted model, with no Docker or API key; every loop test asserts that history was never edited.
 
 The build plan, contracts and live-verified FRR details are in [docs/PLAN.md](docs/PLAN.md).
 

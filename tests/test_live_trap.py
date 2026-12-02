@@ -1,5 +1,6 @@
-"""Live: the shared-prefix-list trap breaks site B when fixed the obvious way, and the change
-manager rolls that fix back on real FRR routers. Needs the metro lab running."""
+"""Live: the shared-prefix-list trap, and the misleading-change-log scenario built on the same
+fault, break site B when fixed the obvious way, and the change manager rolls that fix back on
+real FRR routers. Needs the metro lab running."""
 
 from __future__ import annotations
 
@@ -21,9 +22,10 @@ SITE_B_TO_DC = Check(kind="ping", device="hb", target="172.16.0.10")
 OBVIOUS_FIX = ["ip prefix-list CORE-ALLOWED seq 10 permit 172.16.0.0/24"]
 
 
-def test_obvious_fix_for_the_trap_is_rolled_back_on_live_routers() -> None:
+@pytest.mark.parametrize("scenario_id", ["shared-prefix-list-trap", "misleading-change-log"])
+def test_obvious_fix_for_the_trap_is_rolled_back_on_live_routers(scenario_id: str) -> None:
     topology, manager = default_lab_at_baseline()
-    scenario = load_scenario(SCENARIOS_DIR / "shared-prefix-list-trap.yaml")
+    scenario = load_scenario(SCENARIOS_DIR / f"{scenario_id}.yaml")
     try:
         inject_fault(scenario, manager.lab)
         assert poll_until(lambda: not evaluate(SITE_A_TO_DC, manager.lab), 60, 3)
