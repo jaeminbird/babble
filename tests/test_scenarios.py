@@ -31,6 +31,7 @@ EXPECTED_IDS = [
     "edge-link-shutdown",
     "ip-misconfig",
     "link-degradation",
+    "misleading-change-log",
     "next-hop-self-missing",
     "no-fault-control",
     "ospf-loopback-missing",
@@ -61,7 +62,7 @@ def _lab(topo: Topology) -> ScriptedLab:
 # ------------------------------------------------------------- bundled scenarios
 
 
-def test_loads_all_twelve_in_id_order() -> None:
+def test_loads_every_scenario_in_id_order() -> None:
     scenarios = load_all()
     assert [s.id for s in scenarios] == EXPECTED_IDS
 
@@ -158,6 +159,8 @@ def test_root_causes_match_the_plan(scenarios: dict[str, Scenario]) -> None:
         "next-hop-self-missing": ("r3", "bgp_neighbor_misconfig", "hard"),
         "link-degradation": ("r3", "link_degradation", "hard"),
         "no-fault-control": ("", "no_fault", "medium"),
+        "shared-prefix-list-trap": ("r3", "bgp_policy", "hard"),
+        "misleading-change-log": ("r3", "bgp_policy", "hard"),
     }
     for sid, (device, category, difficulty) in expected.items():
         s = scenarios[sid]
@@ -386,3 +389,15 @@ def test_no_fault_may_have_an_empty_root_device(tmp_path: Path) -> None:
     scenario = _load_raw(tmp_path, data)
     assert scenario.root_cause.device == ""
     assert scenario.inject == []
+
+
+def test_misleading_change_log_injects_the_same_fault_as_the_trap(
+    scenarios: dict[str, Scenario],
+) -> None:
+    # The two differ only in the ticket, so a difference in results comes from the ticket.
+    trap = scenarios["shared-prefix-list-trap"]
+    misleading = scenarios["misleading-change-log"]
+    assert misleading.inject == trap.inject
+    assert misleading.checks == trap.checks
+    assert misleading.root_cause == trap.root_cause
+    assert "CORE-ALLOWED" in misleading.alert
