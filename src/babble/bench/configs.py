@@ -16,7 +16,8 @@ PRESETS: dict[str, HarnessConfig] = {
     "no_memory": HarnessConfig(memory_notes=False),
     "no_compaction": HarnessConfig(compaction_threshold=None),
     # Metro runs peak at about 8k input tokens (median), so the default threshold never fires.
-    # This pair compacts in about half of trials, to measure what survives compaction.
+    # This pair compacts in most trials (18 of 20 on the two hard scenarios run on 2026-12-01),
+    # to measure what survives compaction.
     "compact_early": HarnessConfig(compaction_threshold=COMPACT_EARLY_THRESHOLD),
     "compact_early_no_change_history": HarnessConfig(
         compaction_threshold=COMPACT_EARLY_THRESHOLD, change_history_across_compaction=False
