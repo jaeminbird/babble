@@ -14,6 +14,7 @@ from babble.bench.runner import (
 )
 from babble.bench.scenario import InjectStep, RootCause, Scenario
 from babble.harness.policy import AutoApprover, ScriptedApprover
+from babble.harness.prompts import system_prompt_for
 from babble.lab.scripted import ScriptedLab
 from babble.lab.topology import load_topology
 from babble.llm import FakeLLMClient, cost, response, tool_use
@@ -420,6 +421,19 @@ def test_assembly_wires_compaction_and_safety_from_the_preset(tmp_path):
     assert _assembled("no_compaction", tmp_path).compactor is None
     assert _assembled("no_subagents", tmp_path).policy.enabled is True
     assert _assembled("no_safety", tmp_path).policy.enabled is False
+
+
+def test_assembly_invites_notes_only_when_memory_is_on(tmp_path):
+    assert _assembled("no_subagents", tmp_path).system_prompt == system_prompt_for(True)
+    assert _assembled("no_memory", tmp_path).system_prompt == system_prompt_for(False)
+
+
+def test_assembly_carries_change_history_across_compaction_only_when_on(tmp_path):
+    with_history = _assembled("compact_early", tmp_path).compactor
+    without_history = _assembled("compact_early_no_change_history", tmp_path).compactor
+    assert with_history.change_history is not None
+    assert with_history.change_history() == "none"
+    assert without_history.change_history is None
 
 
 # ------------------------------------------------------------------- matrix

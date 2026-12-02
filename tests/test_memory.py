@@ -7,6 +7,8 @@ from babble.harness.accounting import Accounting
 from babble.harness.audit import AuditLog
 from babble.harness.loop import SUBMIT_TOOL, Agent
 from babble.harness.memory import (
+    CHANGE_HISTORY_CLOSING,
+    COMPACTED_CLOSING,
     NO_NOTES,
     NotesStore,
     SummaryCompactor,
@@ -253,7 +255,7 @@ def test_compact_returns_single_user_message_with_task_summary_and_notes(tmp_pat
                 "Diagnose it.\n\n"
                 "<progress_summary>\nRuled out ospf.\n</progress_summary>\n\n"
                 "<notes>\nrdc eth3 is shutdown\n</notes>\n\n"
-                "Context was compacted. Continue the investigation from the summary."
+                f"{COMPACTED_CLOSING}"
             ),
         }
     ]
@@ -265,6 +267,31 @@ def test_compact_without_notes_omits_notes_section():
     (fresh,) = compactor.compact("Diagnose it.", _transcript_messages())
     assert "<notes>" not in fresh["content"]
     assert "<progress_summary>\nSummary.\n</progress_summary>" in fresh["content"]
+
+
+def test_compact_carries_the_change_history_verbatim_after_the_notes(tmp_path: Path):
+    store = NotesStore(tmp_path / "notes.json")
+    history = '1. r2: ["no ip prefix-list SITES seq 5"] (x). Rolled back automatically.'
+    llm = FakeLLMClient([response(text("Summary."))])
+    compactor = SummaryCompactor(
+        llm, "claude-haiku-5-5", threshold=1000, notes=store, change_history=lambda: history
+    )
+
+    (fresh,) = compactor.compact("Diagnose it.", _transcript_messages())
+
+    content = fresh["content"]
+    assert f"<change_history>\n{history}\n</change_history>" in content
+    assert content.index("<notes>") < content.index("<change_history>")
+    assert CHANGE_HISTORY_CLOSING in content
+    assert content.endswith(COMPACTED_CLOSING)
+
+
+def test_compact_without_change_history_says_nothing_about_it():
+    llm = FakeLLMClient([response(text("Summary."))])
+    compactor = SummaryCompactor(llm, "claude-haiku-5-5", threshold=1000)
+    (fresh,) = compactor.compact("Diagnose it.", _transcript_messages())
+    assert "change_history" not in fresh["content"]
+    assert CHANGE_HISTORY_CLOSING not in fresh["content"]
 
 
 def test_compact_adds_summary_usage_to_accounting():

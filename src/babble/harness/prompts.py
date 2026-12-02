@@ -20,6 +20,21 @@ Rules:
 - Always finish by calling submit_diagnosis exactly once, with the root cause device, the category, a one-sentence summary, the evidence as a list, and whether you applied a fix.
 """
 
+# Appended when the agent has the notes tool. Asking outright matters: in Lencevicius (arXiv
+# 2610.26632), summarizing old turns recovered 86% of the lost score with a note-taking
+# invitation in the prompt and 43% without one.
+NOTES_INVITATION = """
+Notes:
+- Context may be compacted into a summary during a long investigation. Device state survives that, because you can query it again. What you saw but cannot see again does not: a symptom that came and went, a value from before a change, an operator's reason for declining a change.
+- Record those with the notes tool as soon as you see them, together with your current hypothesis and what you have ruled out.
+"""
+
+
+def system_prompt_for(memory_notes: bool) -> str:
+    """The diagnosis agent's system prompt, with the notes invitation when the notes tool is on."""
+    return SYSTEM_PROMPT + NOTES_INVITATION if memory_notes else SYSTEM_PROMPT
+
+
 # System prompt for an inspect_device subagent. Fixed text, like SYSTEM_PROMPT.
 SUBAGENT_PROMPT = """\
 You are a network sub-investigator. A lead investigator has handed you one router and a question. The router name and question are in your first message.

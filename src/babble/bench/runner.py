@@ -21,7 +21,7 @@ from babble.harness.audit import AuditLog
 from babble.harness.loop import Agent, RunResult
 from babble.harness.memory import NotesStore, SummaryCompactor, make_notes_tool
 from babble.harness.policy import SafetyPolicy
-from babble.harness.prompts import SYSTEM_PROMPT
+from babble.harness.prompts import system_prompt_for
 from babble.lab.topology import Topology
 from babble.netops.change import ChangeManager
 from babble.netops.checks import evaluate_all, evaluate_all_after_convergence
@@ -151,6 +151,11 @@ def assemble_agent(
             threshold=harness_config.compaction_threshold,
             notes=notes,
             accounting=accounting,
+            change_history=(
+                change_manager.render_change_history
+                if harness_config.change_history_across_compaction
+                else None
+            ),
         )
 
     agent = Agent(
@@ -160,7 +165,7 @@ def assemble_agent(
         policy=SafetyPolicy(enabled=harness_config.safety),
         approver=approver,
         audit=audit,
-        system_prompt=SYSTEM_PROMPT,
+        system_prompt=system_prompt_for(harness_config.memory_notes),
         accounting=accounting,
         compactor=compactor,
     )

@@ -4,6 +4,7 @@ that starts a fresh conversation from a progress summary plus those notes."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -169,10 +170,25 @@ invent results that are not in the transcript. If a section has nothing, write "
 
 COMPACT_EFFORT = "low"
 
+CHANGE_HISTORY_CLOSING = (
+    "The change history is the harness's exact record, not a summary. A change that was rolled "
+    "back no longer shows on the device, so do not repeat it without new evidence."
+)
+COMPACTED_CLOSING = (
+    "Context was compacted. Continue the investigation from the summary. Device state can be "
+    "checked again with show and ping, so re-check anything the summary is unsure of instead of "
+    "guessing."
+)
+
 
 class SummaryCompactor:
     """Replaces a long conversation with a fresh one: a progress summary written by a separate
-    LLM call, plus the working notes. Never mutates the messages it is given."""
+    LLM call, plus the working notes. Never mutates the messages it is given.
+
+    The summary is lossy, which is fine for device state the agent can query again, but not for
+    what it cannot: a rolled-back change leaves no trace on the device. `change_history` returns
+    the harness's own record of every change, carried over verbatim.
+    """
 
     def __init__(
         self,
@@ -181,12 +197,14 @@ class SummaryCompactor:
         threshold: int,
         notes: NotesStore | None = None,
         accounting: Accounting | None = None,
+        change_history: Callable[[], str] | None = None,
     ) -> None:
         self.llm = llm
         self.model = model
         self.threshold = threshold
         self.notes = notes
         self.accounting = accounting
+        self.change_history = change_history
 
     def should_compact(self, last_usage: Usage) -> bool:
         return last_usage.total_input >= self.threshold
@@ -210,5 +228,8 @@ class SummaryCompactor:
         message_parts = [task, f"<progress_summary>\n{progress_summary}\n</progress_summary>"]
         if self.notes is not None:
             message_parts.append(f"<notes>\n{self.notes.render()}\n</notes>")
-        message_parts.append("Context was compacted. Continue the investigation from the summary.")
+        if self.change_history is not None:
+            message_parts.append(f"<change_history>\n{self.change_history()}\n</change_history>")
+            message_parts.append(CHANGE_HISTORY_CLOSING)
+        message_parts.append(COMPACTED_CLOSING)
         return [{"role": "user", "content": "\n\n".join(message_parts)}]
